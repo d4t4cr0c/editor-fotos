@@ -1,0 +1,54 @@
+# Builds the Spanish edition of Photo Editor from d4t4cr0c/photo-editor-web-app
+# (pnpm build:es) and publishes it to GitHub Pages at editorfotos.deltalab.online.
+# Run it after each deploy of the main repository (Actions → Run workflow, or
+# `gh workflow run deploy.yml -R d4t4cr0c/editor-fotos`).
+name: Deploy Spanish edition
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: d4t4cr0c/photo-editor-web-app
+          ref: main
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - uses: actions/cache@v4
+        with:
+          path: assets/models/depth-anything-v2-small-fp16.onnx
+          key: depth-model-${{ hashFiles('scripts/fetch-depth-model.sh') }}
+      - run: pnpm fetch-model
+      - run: pnpm build:es
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-web-es
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
